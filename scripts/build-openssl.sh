@@ -20,7 +20,7 @@ PREFIX=$2
 shift 2
 
 STAMP="$PREFIX/.openssl-build"
-STAMP_VALUE="$OPENSSL_VERSION $TARGET $*"
+STAMP_VALUE="$OPENSSL_VERSION $TARGET $* ${MACOSX_DEPLOYMENT_TARGET:-}"
 if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$STAMP_VALUE" ]; then
   echo "OpenSSL $OPENSSL_VERSION ($TARGET) already built in $PREFIX"
   exit 0

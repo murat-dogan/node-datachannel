@@ -123,14 +123,17 @@ jobs:
   build-mac-arm64:
     name: macOS (darwin-arm64)
     needs: [verify]
-    runs-on: macos-14
+    runs-on: macos-15
+    env:
+      # Keep the minimum macOS stable instead of following the runner's version
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v4
       - name: Cache OpenSSL
         uses: actions/cache@v4
         with:
           path: _openssl
-          key: openssl-darwin-arm64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+          key: openssl-darwin-arm64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL
         run: scripts/build-openssl.sh darwin64-arm64-cc "$(pwd)/_openssl"
       - name: Use Node.js 18
@@ -155,6 +158,9 @@ jobs:
     name: macOS (darwin-x64)
     needs: [verify]
     runs-on: macos-latest
+    env:
+      # Keep the minimum macOS stable instead of following the runner's version
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js 18
@@ -167,7 +173,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: _openssl
-          key: openssl-darwin-x64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+          key: openssl-darwin-x64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL for macOS x64
         run: scripts/build-openssl.sh darwin64-x86_64-cc "$(pwd)/_openssl"
       - name: Build x64 Addon

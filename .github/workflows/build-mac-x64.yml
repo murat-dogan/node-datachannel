@@ -6,6 +6,9 @@ on:
 jobs:
   build-macos:
     runs-on: macos-latest
+    env:
+      # Keep the minimum macOS stable instead of following the runner's version
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
     strategy:
       matrix:
         node-version: [18]
@@ -27,7 +30,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: _openssl
-          key: openssl-darwin-x64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+          key: openssl-darwin-x64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL for macOS x64
         run: scripts/build-openssl.sh darwin64-x86_64-cc "$(pwd)/_openssl"
 
