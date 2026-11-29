@@ -14,16 +14,16 @@ jobs:
         node-version: [18]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Cache OpenSSL
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: _openssl
           key: openssl-darwin-arm64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL
         run: scripts/build-openssl.sh darwin64-arm64-cc "$(pwd)/_openssl"
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
       - name: Install Dependencies
@@ -42,7 +42,7 @@ jobs:
       - name: Package Platform
         run: node scripts/prepare-platform-packages.js darwin-arm64
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-darwin-arm64
           path: npm/darwin-arm64

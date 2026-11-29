@@ -8,9 +8,9 @@ jobs:
     name: Verify Package Versions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
       - name: Verify package versions
@@ -61,10 +61,10 @@ jobs:
             gxx: aarch64-linux-gnu-g++
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -89,7 +89,7 @@ jobs:
           --build-arg gcc_install="${{ matrix.gcc_install }}"
 
       - name: Cache OpenSSL
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: _openssl
           key: openssl-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
@@ -115,7 +115,7 @@ jobs:
         run: node scripts/prepare-platform-packages.js linux-${{ matrix.node_arch }}-${{ matrix.libc_suffix }}
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-linux-${{ matrix.node_arch }}-${{ matrix.libc_suffix }}
           path: npm/linux-${{ matrix.node_arch }}-${{ matrix.libc_suffix }}
@@ -128,16 +128,16 @@ jobs:
       # Keep the minimum macOS stable instead of following the runner's version
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Cache OpenSSL
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: _openssl
           key: openssl-darwin-arm64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL
         run: scripts/build-openssl.sh darwin64-arm64-cc "$(pwd)/_openssl"
       - name: Use Node.js 18
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 18
       - name: Install Dependencies
@@ -149,7 +149,7 @@ jobs:
       - name: Package Platform
         run: node scripts/prepare-platform-packages.js darwin-arm64
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-darwin-arm64
           path: npm/darwin-arm64
@@ -162,15 +162,15 @@ jobs:
       # Keep the minimum macOS stable instead of following the runner's version
       MACOSX_DEPLOYMENT_TARGET: '11.0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use Node.js 18
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 18
       - name: Install Dependencies
         run: npm install --ignore-scripts
       - name: Cache OpenSSL
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: _openssl
           key: openssl-darwin-x64-${{ env.MACOSX_DEPLOYMENT_TARGET }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
@@ -182,7 +182,7 @@ jobs:
       - name: Package Platform
         run: node scripts/prepare-platform-packages.js darwin-x64
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-darwin-x64
           path: npm/darwin-x64
@@ -205,9 +205,9 @@ jobs:
             vcpkg_triplet: arm64-windows-static
             node_version: 18
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Use Node.js ${{ matrix.node_version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node_version }}
       - name: Setup MSVC
@@ -237,7 +237,7 @@ jobs:
         run: node scripts/prepare-platform-packages.js win32-${{ matrix.node_arch }}-msvc
         shell: cmd
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-win32-${{ matrix.node_arch }}-msvc
           path: npm/win32-${{ matrix.node_arch }}-msvc
@@ -247,10 +247,10 @@ jobs:
     needs: [verify]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
 
@@ -264,7 +264,7 @@ jobs:
           echo "Using NDK from $NDK_DIR"
 
       - name: Cache OpenSSL
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: _openssl
           key: openssl-android-arm64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
@@ -297,7 +297,7 @@ jobs:
           node scripts/prepare-platform-packages.js android-arm64 build-android/node_datachannel.node
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-android-arm64
           path: npm/android-arm64
@@ -307,16 +307,16 @@ jobs:
     needs: [build-linux, build-mac-arm64, build-mac-x64, build-win, build-android]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js 24.x
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Download all platform artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: npm-artifacts
 

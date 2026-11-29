@@ -8,10 +8,10 @@ jobs:
     name: Android arm64 (Bionic)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Use Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 20
 
@@ -25,7 +25,7 @@ jobs:
           echo "Using NDK from $NDK_DIR"
 
       - name: Cache OpenSSL
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: _openssl
           key: openssl-android-arm64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
@@ -58,7 +58,7 @@ jobs:
           node scripts/prepare-platform-packages.js android-arm64 build-android/node_datachannel.node
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: package-android-arm64
           path: npm/android-arm64
