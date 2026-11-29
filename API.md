@@ -264,3 +264,32 @@ the receiving session.
 The receiving session must be attached to the incoming track's media-handler
 chain. Reading timestamps does not replace its normal RTCP handling or receiver
 reports.
+
+## Global Functions
+
+**setSctpSettings: (settings: SctpSettings) => void**
+
+Set the SCTP settings used by data channels. The settings are global and apply to
+peer connections created afterwards, so call it before creating them. Each call
+replaces all settings: fields that are not set use libdatachannel's defaults.
+
+```
+export interface SctpSettings {
+    recvBufferSize?: number;           // bytes, default 1 MiB
+    sendBufferSize?: number;           // bytes, default 1 MiB
+    maxChunksOnQueue?: number;         // chunks, default 10240
+    initialCongestionWindow?: number;  // MTUs, default 10
+    maxBurst?: number;                 // MTUs, default 10 (0 disables it)
+    congestionControlModule?: number;  // 0: RFC2581 (default), 1: HSTCP, 2: H-TCP, 3: RTCC
+    delayedSackTime?: number;          // ms, default 20
+    minRetransmitTimeout?: number;     // ms, default 200
+    maxRetransmitTimeout?: number;     // ms, default 10000
+    initialRetransmitTimeout?: number; // ms, default 1000
+    maxRetransmitAttempts?: number;    // default 5
+    heartbeatInterval?: number;        // ms, default 10000
+}
+```
+
+For example, a lower `initialRetransmitTimeout` makes a message lost before the first
+round-trip time measurement get retransmitted sooner, at the cost of more spurious
+retransmissions on slow links.
