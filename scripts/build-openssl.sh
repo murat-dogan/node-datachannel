@@ -54,7 +54,11 @@ cd "$WORK_DIR/openssl-$OPENSSL_VERSION"
 JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
 
 rm -rf "$PREFIX"
-perl ./Configure "$TARGET" no-shared no-tests no-docs --prefix="$PREFIX" --libdir=lib "$@"
+# OPENSSLDIR is compiled in and is where TLS clients (wss://) look for the system's CA certificates,
+# so point it at /etc/ssl (Debian/Ubuntu, Alpine, macOS) rather than the build prefix. Don't
+# auto-load the system's openssl.cnf from there: it is written for the system's own OpenSSL.
+perl ./Configure "$TARGET" no-shared no-tests no-docs no-autoload-config \
+  --prefix="$PREFIX" --openssldir=/etc/ssl --libdir=lib "$@"
 make -j"$JOBS" build_libs
 make install_dev
 
