@@ -23,18 +23,17 @@ jobs:
         env:
           CI: true
 
+      - name: Cache OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: _openssl
+          key: openssl-darwin-x64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL for macOS x64
-        run: |
-          git clone --depth 1 -b openssl-3.3.1 https://github.com/openssl/openssl.git _openssl_src
-          cd _openssl_src
-          ./Configure darwin64-x86_64-cc no-shared no-unit-test no-tests --prefix=$(pwd)/../_openssl_x64 --libdir=lib
-          make -j$(sysctl -n hw.ncpu)
-          make install_sw
-          cd ..
+        run: scripts/build-openssl.sh darwin64-x86_64-cc "$(pwd)/_openssl"
 
       - name: Build x64 Addon
         run: |
-          npx cmake-js build --arch=x64 --CDCMAKE_OSX_ARCHITECTURES=x86_64 --CDOPENSSL_ROOT_DIR="$(pwd)/_openssl_x64" --CDOPENSSL_USE_STATIC_LIBS=TRUE
+          npx cmake-js build --arch=x64 --CDCMAKE_OSX_ARCHITECTURES=x86_64 --CDOPENSSL_ROOT_DIR="$(pwd)/_openssl" --CDOPENSSL_USE_STATIC_LIBS=TRUE
         env:
           CI: true
 

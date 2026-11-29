@@ -13,8 +13,8 @@ RUN apk add \
     python3 \
     make \
     musl-dev \
-    openssl-libs-static \
-    openssl-dev \
+    perl \
+    linux-headers \
     cmake \
     ninja \
     clang \

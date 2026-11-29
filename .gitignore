@@ -11,3 +11,4 @@ coverage
 vcpkg_installed
 npm
 npm-artifacts
+_openssl

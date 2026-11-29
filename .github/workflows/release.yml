@@ -19,7 +19,7 @@ jobs:
   build-linux:
     name: Linux (${{ matrix.platform }}-${{ matrix.node_arch }})
     needs: [verify]
-    runs-on: ubuntu-22.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
         node-version: [18]
@@ -41,9 +41,13 @@ jobs:
           - arch: amd64
             triple_arch: x86_64
             node_arch: x64
+            runner: ubuntu-22.04
+            openssl_target: linux-x86_64
           - arch: arm64
             triple_arch: aarch64
             node_arch: arm64
+            runner: ubuntu-22.04-arm
+            openssl_target: linux-aarch64
             flags: -march=armv8-a -fPIC
           - arch: amd64
             platform: debian
@@ -67,12 +71,6 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts
 
-      - if: matrix.arch != 'amd64'
-        name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: ${{ matrix.arch }}
-
       - name: Install system dependencies
         run: |
           sudo apt update
@@ -90,6 +88,12 @@ jobs:
           --build-arg node_version=${{ matrix.node-version }}
           --build-arg gcc_install="${{ matrix.gcc_install }}"
 
+      - name: Cache OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: _openssl
+          key: openssl-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+
       - name: Build
         run: |
           sudo podman run --rm \
@@ -98,12 +102,14 @@ jobs:
             -e LIBC=${{ matrix.libc }} \
             -e GCC=${{ matrix.gcc }} \
             -e GXX=${{ matrix.gxx }} \
+            -e CC=${{ matrix.gcc }} \
             -e CI=true \
             -v ${{ github.workspace }}:/usr/app \
             --platform linux/${{ matrix.arch }} \
             -w /usr/app \
             ndc-buildroot:${{ matrix.platform }}-${{ matrix.arch }} \
-            npx cmake-js build --CDCMAKE_TOOLCHAIN_FILE:FILEPATH=./cmake/toolchain/ci.cmake
+            sh -c 'scripts/build-openssl.sh ${{ matrix.openssl_target }} /usr/app/_openssl &&
+              npx cmake-js build --CDCMAKE_TOOLCHAIN_FILE:FILEPATH=./cmake/toolchain/ci.cmake --CDOPENSSL_ROOT_DIR=/usr/app/_openssl'
 
       - name: Package Platform
         run: node scripts/prepare-platform-packages.js linux-${{ matrix.node_arch }}-${{ matrix.libc_suffix }}
@@ -120,8 +126,13 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenSSL
-        run: HOMEBREW_NO_INSTALL_CLEANUP=1 brew reinstall openssl@3
+      - name: Cache OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: _openssl
+          key: openssl-darwin-arm64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+      - name: Build OpenSSL
+        run: scripts/build-openssl.sh darwin64-arm64-cc "$(pwd)/_openssl"
       - name: Use Node.js 18
         uses: actions/setup-node@v4
         with:
@@ -131,8 +142,7 @@ jobs:
       - name: Build
         run: npx cmake-js build
         env:
-          OPENSSL_ROOT_DIR: /opt/homebrew/opt/openssl@3
-          OPENSSL_LIBRARIES: /opt/homebrew/opt/openssl@3/lib
+          OPENSSL_ROOT_DIR: ${{ github.workspace }}/_openssl
       - name: Package Platform
         run: node scripts/prepare-platform-packages.js darwin-arm64
       - name: Upload Artifact
@@ -153,17 +163,16 @@ jobs:
           node-version: 18
       - name: Install Dependencies
         run: npm install --ignore-scripts
+      - name: Cache OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: _openssl
+          key: openssl-darwin-x64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
       - name: Build OpenSSL for macOS x64
-        run: |
-          git clone --depth 1 -b openssl-3.3.1 https://github.com/openssl/openssl.git _openssl_src
-          cd _openssl_src
-          ./Configure darwin64-x86_64-cc no-shared no-unit-test no-tests --prefix=$(pwd)/../_openssl_x64 --libdir=lib
-          make -j$(sysctl -n hw.ncpu)
-          make install_sw
-          cd ..
+        run: scripts/build-openssl.sh darwin64-x86_64-cc "$(pwd)/_openssl"
       - name: Build x64 Addon
         run: |
-          npx cmake-js build --arch=x64 --CDCMAKE_OSX_ARCHITECTURES=x86_64 --CDOPENSSL_ROOT_DIR="$(pwd)/_openssl_x64" --CDOPENSSL_USE_STATIC_LIBS=TRUE
+          npx cmake-js build --arch=x64 --CDCMAKE_OSX_ARCHITECTURES=x86_64 --CDOPENSSL_ROOT_DIR="$(pwd)/_openssl" --CDOPENSSL_USE_STATIC_LIBS=TRUE
       - name: Package Platform
         run: node scripts/prepare-platform-packages.js darwin-x64
       - name: Upload Artifact
@@ -248,16 +257,17 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> $GITHUB_ENV
           echo "Using NDK from $NDK_DIR"
 
+      - name: Cache OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: _openssl
+          key: openssl-android-arm64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+
       - name: Build OpenSSL for Android arm64
         run: |
-          git clone --depth 1 -b openssl-3.3.1 https://github.com/openssl/openssl.git _openssl_src
-          cd _openssl_src
           export ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
           export PATH=$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH
-          ./Configure android-arm64 -D__ANDROID_API__=24 no-shared no-unit-test no-tests --prefix=$(pwd)/../_openssl_android --libdir=lib
-          make -j$(nproc)
-          make install_sw
-          cd ..
+          scripts/build-openssl.sh android-arm64 "$(pwd)/_openssl" -D__ANDROID_API__=24
 
       - name: Build node-datachannel for Android arm64
         run: |
@@ -267,11 +277,11 @@ jobs:
             -DANDROID_PLATFORM=android-24 \
             -DANDROID_STL=c++_static \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_FIND_ROOT_PATH="$(pwd)/_openssl_android" \
+            -DCMAKE_FIND_ROOT_PATH="$(pwd)/_openssl" \
             -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
             -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
             -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH \
-            -DOPENSSL_ROOT_DIR="$(pwd)/_openssl_android" \
+            -DOPENSSL_ROOT_DIR="$(pwd)/_openssl" \
             -DOPENSSL_USE_STATIC_LIBS=TRUE \
             -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,undefs -Wl,--allow-shlib-undefined"
           cmake --build build-android --config Release -j$(nproc)

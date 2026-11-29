@@ -12,7 +12,7 @@ RUN echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-
     apt update && \
     apt install -y --no-install-recommends \
         build-essential \
-        libssl-dev \
+        perl \
         ninja-build \
         ${gcc_install} && \
     apt install -y --no-install-recommends -t bullseye-backports cmake && \

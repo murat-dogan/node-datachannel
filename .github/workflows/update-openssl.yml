@@ -1,0 +1,35 @@
+name: Update OpenSSL
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-openssl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for a new OpenSSL release
+        id: update
+        run: scripts/update-openssl.sh
+
+      - name: Open pull request
+        if: steps.update.outputs.version
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: update-openssl
+          delete-branch: true
+          commit-message: 'build: bump OpenSSL to ${{ steps.update.outputs.version }}'
+          title: 'build: bump OpenSSL to ${{ steps.update.outputs.version }}'
+          body: |
+            OpenSSL ${{ steps.update.outputs.version }} is out: https://github.com/openssl/openssl/releases/tag/openssl-${{ steps.update.outputs.version }}
+
+            This updates `scripts/openssl-version.sh`. The SHA256 was computed from the release tarball and checked against the published checksum.
+
+            The prebuilt binaries for Linux, macOS and Android statically link OpenSSL, so users get this fix only with a new node-datachannel release.

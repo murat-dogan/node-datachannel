@@ -12,8 +12,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - name: Install OpenSSL
-        run: HOMEBREW_NO_INSTALL_CLEANUP=1 brew reinstall openssl@3
+      - name: Cache OpenSSL
+        uses: actions/cache@v4
+        with:
+          path: _openssl
+          key: openssl-darwin-arm64-${{ hashFiles('scripts/openssl-version.sh', 'scripts/build-openssl.sh') }}
+      - name: Build OpenSSL
+        run: scripts/build-openssl.sh darwin64-arm64-cc "$(pwd)/_openssl"
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
@@ -26,8 +31,7 @@ jobs:
         run: npx cmake-js build
         env:
           CI: true
-          OPENSSL_ROOT_DIR: /opt/homebrew/opt/openssl@3
-          OPENSSL_LIBRARIES: /opt/homebrew/opt/openssl@3/lib
+          OPENSSL_ROOT_DIR: ${{ github.workspace }}/_openssl
       - name: Test
         run: npm run test
         env:
