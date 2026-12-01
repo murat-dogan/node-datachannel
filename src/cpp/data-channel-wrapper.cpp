@@ -9,7 +9,12 @@ void DataChannelWrapper::CloseAll()
   PLOG_DEBUG << "CloseAll() called";
   auto copy(instances);
   for (auto inst : copy)
+  {
     inst->doClose();
+
+    // CleanupAll() drops this again, but it's not called if cleanup() times out
+    inst->queueClosedIfWaiting();
+  }
 }
 
 void DataChannelWrapper::CleanupAll()
@@ -114,12 +119,66 @@ void DataChannelWrapper::doCleanup()
   mOnBufferedAmountLowCallback.reset();
   mOnMessageCallback.reset();
   instances.erase(this);
+
+  if (mCloseState != CloseState::None)
+  {
+    mCloseState = CloseState::None;
+    Unref();
+  }
+}
+
+void DataChannelWrapper::waitForMessages()
+{
+  PLOG_DEBUG << "waitForMessages() called";
+  mCloseState = CloseState::WaitingForMessages;
+
+  try
+  {
+    mOnMessageCallback->call(
+        [this](Napi::Env env, std::vector<napi_value> &args)
+        {
+      PLOG_DEBUG << "mOnMessageCallback close marker";
+      if (instances.find(this) != instances.end())
+        queueClosedIfWaiting();
+
+      // This is not a message, so don't call the message handler
+      throw ThreadSafeCallback::CancelException();
+    });
+  }
+  catch (const std::exception &ex)
+  {
+    PLOG_WARNING << "Could not wait for the queued messages: " << ex.what();
+    queueClosed();
+  }
+}
+
+void DataChannelWrapper::queueClosedIfWaiting()
+{
+  if (mCloseState == CloseState::WaitingForMessages)
+    queueClosed();
+}
+
+void DataChannelWrapper::queueClosed()
+{
+  PLOG_DEBUG << "queueClosed() called";
+  mCloseState = CloseState::ClosedQueued;
+
+  try
+  {
+    mOnClosedCallback->call([](Napi::Env env, std::vector<napi_value> &args) { args = {}; }, [this] { doCleanup(); });
+  }
+  catch (const std::exception &ex)
+  {
+    PLOG_WARNING << "Could not queue the closed callback: " << ex.what();
+    doCleanup();
+  }
 }
 
 void DataChannelWrapper::close(const Napi::CallbackInfo &info)
 {
   PLOG_DEBUG << "close() called";
   doClose();
+  queueClosedIfWaiting();
 }
 
 Napi::Value DataChannelWrapper::getLabel(const Napi::CallbackInfo &info)
@@ -387,12 +446,27 @@ void DataChannelWrapper::onClosed(const Napi::CallbackInfo &info)
         PLOG_DEBUG << "mOnClosedCallback call";
         // Do not check if the data channel has been closed here
 
+        // Messages have their own queue, so if some are still in it, let them go first.
+        // The message callback is gone if close() was called from JS, and Value() is empty if
+        // this object has been garbage collected and is about to be destroyed.
+        if (mOnMessageCallback && mQueuedMessages.use_count() > 1 && !Value().IsEmpty())
+        {
+          // Don't get garbage collected before doCleanup()
+          Ref();
+          waitForMessages();
+          throw ThreadSafeCallback::CancelException();
+        }
+
         // This will run in main thread and needs to construct the
         // arguments for the call
         args = {};
           },
           [this] { doCleanup(); });
   });
+
+  // Replacing the callback dropped its queue
+  if (mCloseState == CloseState::ClosedQueued)
+    queueClosed();
 }
 
 void DataChannelWrapper::onError(const Napi::CallbackInfo &info)
@@ -499,14 +573,17 @@ void DataChannelWrapper::onMessage(const Napi::CallbackInfo &info)
 
   // Callback
   mOnMessageCallback = std::make_unique<ThreadSafeCallback>(info[0].As<Napi::Function>());
+  mQueuedMessages = std::make_shared<char>();
 
   mDataChannelPtr->onMessage(
-      [&](std::variant<rtc::binary, std::string> message)
+      [this, queuedMessages = std::weak_ptr<void>(mQueuedMessages)](std::variant<rtc::binary, std::string> message)
       {
     PLOG_DEBUG << "onMessage cb received from rtc";
+    // queued keeps this message counted in mQueuedMessages until it has been handled or dropped
     if (mOnMessageCallback)
       mOnMessageCallback->call(
-          [this, message = std::move(message)](Napi::Env env, std::vector<napi_value> &args)
+          [this, message = std::move(message), queued = queuedMessages.lock()](Napi::Env env,
+                                                                               std::vector<napi_value> &args)
           {
         PLOG_DEBUG << "mOnMessageCallback call(1)";
         // Check the data channel is not closed
@@ -527,4 +604,7 @@ void DataChannelWrapper::onMessage(const Napi::CallbackInfo &info)
         PLOG_DEBUG << "mOnMessageCallback call(2)";
       });
   });
+
+  // Replacing the callback dropped its queue
+  queueClosedIfWaiting();
 }
