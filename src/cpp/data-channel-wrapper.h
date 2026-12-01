@@ -49,6 +49,28 @@ private:
   void doClose();
   void doCleanup();
 
+  // Delays the closed callback until the queued messages have been delivered
+  void waitForMessages();
+  // Ends the wait, if there is one. Must be called when the queued messages are dropped, because
+  // the close marker is dropped with them.
+  void queueClosedIfWaiting();
+  void queueClosed();
+
+  // Only used in the main thread
+  enum class CloseState
+  {
+    None,
+    WaitingForMessages, // The close marker is in the queue of mOnMessageCallback
+    ClosedQueued        // The closed callback and the cleanup are in the queue of mOnClosedCallback
+  };
+  CloseState mCloseState = CloseState::None;
+
+  // Each message posted to mOnMessageCallback holds a copy of this until it has been handled or
+  // dropped, so use_count() is greater than 1 while there are messages in the queue. Only used in
+  // the main thread, and replaced with mOnMessageCallback, as messages in an aborted queue are
+  // never freed.
+  std::shared_ptr<void> mQueuedMessages = nullptr;
+
   std::string mLabel;
   std::shared_ptr<rtc::DataChannel> mDataChannelPtr = nullptr;
 
