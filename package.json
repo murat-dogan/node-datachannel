@@ -95,7 +95,7 @@
     "@types/webrtc": "^0.0.46",
     "@typescript-eslint/eslint-plugin": "^7.17.0",
     "@typescript-eslint/parser": "^7.17.0",
-    "cmake-js": "^7.3.0",
+    "cmake-js": "^9.0.0",
     "detect-libc": "^2.0.4",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
